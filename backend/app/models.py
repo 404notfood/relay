@@ -14,6 +14,7 @@ class Post(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     publish_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     image_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
+    image_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
 class Admin(Base):
     __tablename__ = "admins"
@@ -26,3 +27,27 @@ class LoginSession(Base):
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     csrf_hash: Mapped[str] = mapped_column(String(64))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class SocialAccount(Base):
+    __tablename__ = "social_accounts"
+    provider: Mapped[str] = mapped_column(String(32), primary_key=True)
+    member_id: Mapped[str] = mapped_column(String(255))
+    display_name: Mapped[str] = mapped_column(String(255))
+    encrypted_token: Mapped[str] = mapped_column(Text)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+class OAuthAttempt(Base):
+    __tablename__ = "oauth_attempts"
+    state_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    browser_hash: Mapped[str] = mapped_column(String(64))
+    session_hash: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+class ImageAsset(Base):
+    __tablename__ = "image_assets"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    mime_type: Mapped[str] = mapped_column(String(32))
+    linkedin_urn: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    linkedin_owner: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

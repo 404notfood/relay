@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .database import get_db
-from .models import Admin, Post
+from .models import Admin, Post, ImageAsset
 from . import repositories, schemas, security, services
 
 app = FastAPI(title="404Relay API", version="0.2.0")
@@ -44,14 +44,16 @@ def list_posts(db: Session = Depends(get_db), _=Depends(security.current_session
 
 @app.post("/api/posts", response_model=schemas.PostRead, status_code=201)
 def create_post(data: schemas.PostCreate, db: Session = Depends(get_db), _=Depends(security.require_csrf)):
+    if data.image_id and not db.get(ImageAsset, data.image_id): raise HTTPException(422, "Image introuvable")
     return services.create_draft(db, data)
 
 @app.put("/api/posts/{post_id}", response_model=schemas.PostRead)
 def update_post(post_id: int, data: schemas.PostCreate, db: Session = Depends(get_db), _=Depends(security.require_csrf)):
     post = db.get(Post, post_id)
     if not post: raise HTTPException(404, "Publication introuvable")
-    if post.status != "draft": raise HTTPException(409, "Seul un brouillon peut être modifié")
-    post.content, post.publish_at, post.image_url = data.content, data.publish_at, str(data.image_url) if data.image_url else None
+    if post.status != "draft": raise HTTPException(409, "Seul un brouillon peut Ãªtre modifiÃ©")
+    if data.image_id and not db.get(ImageAsset, data.image_id): raise HTTPException(422, "Image introuvable")
+    post.content, post.publish_at, post.image_url, post.image_id = data.content, data.publish_at, str(data.image_url) if data.image_url else None, data.image_id
     db.commit(); db.refresh(post)
     return post
 
@@ -70,3 +72,6 @@ def export_posts(db: Session = Depends(get_db), _=Depends(security.current_sessi
     posts = repositories.list_posts(db)
     # The interchange format requires a date; undated drafts cannot be exported yet.
     return {"posts": [{"content": p.content, "publish_at": schemas.PostRead.model_validate(p).publish_at.isoformat(), **({"image_url": p.image_url} if p.image_url else {})} for p in posts if p.publish_at is not None], "omitted_undated": sum(p.publish_at is None for p in posts)}
+
+from .linkedin_routes import router as linkedin_router
+app.include_router(linkedin_router)

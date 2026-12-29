@@ -9,12 +9,13 @@ class PostCreate(BaseModel):
     content: str = Field(min_length=1, max_length=3000)
     publish_at: datetime | None = None
     image_url: HttpUrl | None = None
+    image_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
 
     @field_validator("content")
     @classmethod
     def not_blank(cls, value):
         value = value.strip()
-        if not value: raise ValueError("Le contenu ne peut pas être vide")
+        if not value: raise ValueError("Le contenu ne peut pas Ãªtre vide")
         return value
 
     @field_validator("publish_at")
@@ -39,6 +40,7 @@ class PostRead(BaseModel):
     created_at: datetime
     publish_at: datetime | None
     image_url: str | None
+    image_id: str | None
 
     @field_validator("created_at", "publish_at")
     @classmethod
