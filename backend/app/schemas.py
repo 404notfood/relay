@@ -47,3 +47,31 @@ class PostRead(BaseModel):
     def ensure_utc(cls, value):
         if value is None: return None
         return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+
+
+class PostBatch(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=500)
+
+    @field_validator("ids")
+    @classmethod
+    def unique_positive_ids(cls, values):
+        if any(value <= 0 for value in values) or len(values) != len(set(values)):
+            raise ValueError("Identifiants invalides ou en double")
+        return sorted(values)
+
+class AttemptRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    post_id: int
+    mode: str
+    outcome: str
+    started_at: datetime
+    finished_at: datetime | None
+    error: str | None
+    remote_id: str | None
+
+    @field_validator("started_at", "finished_at")
+    @classmethod
+    def utc(cls, value):
+        if value is None: return None
+        return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)

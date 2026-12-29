@@ -51,3 +51,15 @@ class ImageAsset(Base):
     linkedin_urn: Mapped[str | None] = mapped_column(String(255), nullable=True)
     linkedin_owner: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class PublicationAttempt(Base):
+    __tablename__ = "publication_attempts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    post_id: Mapped[int] = mapped_column(index=True)
+    mode: Mapped[str] = mapped_column(String(16))
+    outcome: Mapped[str] = mapped_column(String(24))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    error: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    remote_id: Mapped[str | None] = mapped_column(String(255), nullable=True)

@@ -1,10 +1,19 @@
 import secrets
+import logging
+
+class RedactOAuthCallback(logging.Filter):
+    def filter(self, record):
+        return "/api/linkedin/callback" not in record.getMessage()
+
+logging.getLogger("uvicorn.access").addFilter(RedactOAuthCallback())
+# Les URL de transfert LinkedIn sont temporaires et doivent rester privées.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 from .database import get_db
-from .models import Admin, Post, ImageAsset
+from .models import Admin, Post, ImageAsset, PublicationAttempt
 from . import repositories, schemas, security, services
 
 app = FastAPI(title="404Relay API", version="0.2.0")
@@ -49,13 +58,43 @@ def create_post(data: schemas.PostCreate, db: Session = Depends(get_db), _=Depen
 
 @app.put("/api/posts/{post_id}", response_model=schemas.PostRead)
 def update_post(post_id: int, data: schemas.PostCreate, db: Session = Depends(get_db), _=Depends(security.require_csrf)):
-    post = db.get(Post, post_id)
-    if not post: raise HTTPException(404, "Publication introuvable")
-    if post.status != "draft": raise HTTPException(409, "Seul un brouillon peut Ãªtre modifiÃ©")
     if data.image_id and not db.get(ImageAsset, data.image_id): raise HTTPException(422, "Image introuvable")
-    post.content, post.publish_at, post.image_url, post.image_id = data.content, data.publish_at, str(data.image_url) if data.image_url else None, data.image_id
-    db.commit(); db.refresh(post)
-    return post
+    stmt = (update(Post).where(Post.id == post_id, Post.status == "draft")
+        .values(content=data.content, publish_at=data.publish_at, image_url=str(data.image_url) if data.image_url else None, image_id=data.image_id)
+        .returning(Post.id))
+    if db.execute(stmt).scalar_one_or_none() is None:
+        db.rollback()
+        raise HTTPException(409, "Publication introuvable ou non modifiable")
+    db.commit()
+    return db.get(Post, post_id)
+
+@app.post("/api/posts/approve")
+def approve_posts(batch: schemas.PostBatch, db: Session = Depends(get_db), _=Depends(security.require_csrf)):
+    # Conditional updates serialize approval, edits and competing workers.
+    for post_id in batch.ids:
+        stmt = (update(Post).where(Post.id == post_id, Post.status == "draft", Post.publish_at.is_not(None))
+                .values(status="approved").returning(Post.id))
+        if db.execute(stmt).scalar_one_or_none() is None:
+            db.rollback()
+            raise HTTPException(409, "Chaque publication doit être un brouillon avec une date")
+    db.commit()
+    return {"approved": len(batch.ids)}
+
+@app.post("/api/posts/cancel")
+def cancel_posts(batch: schemas.PostBatch, db: Session = Depends(get_db), _=Depends(security.require_csrf)):
+    for post_id in batch.ids:
+        stmt = (update(Post).where(Post.id == post_id, Post.status.in_(["draft", "approved"]))
+                .values(status="cancelled").returning(Post.id))
+        if db.execute(stmt).scalar_one_or_none() is None:
+            db.rollback()
+            raise HTTPException(409, "Une publication ne peut plus être annulée")
+    db.commit()
+    return {"cancelled": len(batch.ids)}
+
+@app.get("/api/posts/{post_id}/attempts", response_model=list[schemas.AttemptRead])
+def post_attempts(post_id: int, db: Session = Depends(get_db), _=Depends(security.current_session)):
+    if not db.get(Post, post_id): raise HTTPException(404, "Publication introuvable")
+    return list(db.scalars(select(PublicationAttempt).where(PublicationAttempt.post_id == post_id).order_by(PublicationAttempt.id.desc())))
 
 @app.post("/api/import/preview")
 def preview_import(batch: schemas.ImportBatch, _=Depends(security.require_csrf)):

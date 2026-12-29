@@ -53,3 +53,19 @@ class LinkedInProvider(SocialProvider):
                 return urn
         except (httpx.HTTPError, ValueError, KeyError, TypeError):
             raise ProviderError("Transfert de l’image impossible") from None
+
+    def publish(self, token: str, member_id: str, content: str, image_urn: str | None = None) -> str:
+        body = {"author":f"urn:li:person:{member_id}","commentary":content,"visibility":"PUBLIC",
+            "distribution":{"feedDistribution":"MAIN_FEED","targetEntities":[],"thirdPartyDistributionChannels":[]},
+            "lifecycleState":"PUBLISHED","isReshareDisabledByAuthor":False}
+        if image_urn: body["content"]={"media":{"id":image_urn}}
+        headers={"Authorization":f"Bearer {token}","Linkedin-Version":self.version,"X-Restli-Protocol-Version":"2.0.0"}
+        try:
+            with httpx.Client(timeout=30,follow_redirects=False) as client:
+                response=client.post("https://api.linkedin.com/rest/posts",headers=headers,json=body)
+            identifier=response.headers.get("x-restli-id", "")
+            if response.status_code != 201 or not re.fullmatch(r"urn:li:(?:share|ugcPost):[A-Za-z0-9_-]+",identifier):
+                raise ProviderError("Résultat LinkedIn incertain")
+            return identifier
+        except (httpx.HTTPError, ValueError):
+            raise ProviderError("Résultat LinkedIn incertain") from None
