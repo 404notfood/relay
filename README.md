@@ -27,7 +27,7 @@
 
 ## Démarrer avec Laragon sous Windows
 
-Les commandes ci-dessous correspondent aux outils disponibles sur ce poste et au dossier `D:\Logiciel\laragon\www\relay404`. Lancez-les depuis PowerShell.
+Les commandes ci-dessous correspondent aux outils disponibles sur ce poste et au dossier. Lancez-les depuis PowerShell.
 
 ### 1. Préparer l’API et le compte administrateur
 
@@ -48,13 +48,15 @@ Choisissez un identifiant et un mot de passe d’au moins 12 caractères lorsque
 Dans **un second terminal** :
 
 ```powershell
-cd D:\Logiciel\laragon\www\relay404\frontend
+cd relay404\frontend
 $env:Path = "D:\Logiciel\laragon\bin\nodejs\node-v24;$env:Path"
 npm.cmd install
 npm.cmd run dev
 ```
 
-Ouvrez [404Relay](http://127.0.0.1:5173) et connectez-vous. L’API interactive est disponible sur [Swagger](http://127.0.0.1:8000/docs). `npm.cmd` évite la restriction PowerShell appliquée à `npm.ps1` sur ce poste.
+Ouvrez [404Relay en HTTPS](https://relay404.test/) et connectez-vous. Laragon Nginx transmet `/api` à FastAPI et le reste à Vite ; HTTP est redirigé vers HTTPS. L’API interactive reste accessible localement sur [Swagger](http://127.0.0.1:8000/docs). `npm.cmd` évite la restriction PowerShell appliquée à `npm.ps1` sur ce poste.
+
+La configuration Nginx installée sur ce poste est documentée dans [docs/laragon-nginx.conf](docs/laragon-nginx.conf). Elle remplace le virtual host automatique qui affichait le contenu du dossier. Les deux serveurs doivent être démarrés ; une réponse 502 indique généralement que l’un d’eux est arrêté. Le fichier local `backend/.env` utilise `COOKIE_SECURE=true` et `ALLOWED_ORIGINS=https://relay404.test` ; le cookie n’est donc pas envoyé sur une adresse HTTP.
 
 ### Base de données
 
@@ -124,7 +126,7 @@ L’intégration LinkedIn utilisera les API officielles et les permissions effec
 
 ## Sécurité et limites actuelles
 
-Cette version est conçue pour être utilisée sur `127.0.0.1`. Elle n’est pas prête pour une exposition publique : limitation des tentatives de connexion, nettoyage des sessions expirées et revue de sécurité restent à réaliser. La session expire après 12 heures ; recharger une page renouvelle son jeton CSRF et invalide celui des autres onglets. Les URL d’image ne sont pas encore récupérées ni téléversées.
+Cette version est conçue pour un usage local sur `https://relay404.test` ; FastAPI et Vite écoutent uniquement sur `127.0.0.1`. Elle n’est pas prête pour une exposition publique : limitation des tentatives de connexion, nettoyage des sessions expirées et revue de sécurité restent à réaliser. La session expire après 12 heures ; recharger une page renouvelle son jeton CSRF et invalide celui des autres onglets. Les URL d’image ne sont pas encore récupérées ni téléversées.
 
 Pour une future installation HTTPS, `COOKIE_SECURE=true` et `ALLOWED_ORIGINS=https://votre-domaine` devront être définis dans `backend/.env`, sans slash final. Ces réglages ne constituent pas à eux seuls une procédure de déploiement.
 

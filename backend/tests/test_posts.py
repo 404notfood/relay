@@ -1,3 +1,6 @@
+import os
+os.environ["ALLOWED_ORIGINS"] = "http://127.0.0.1:5173"
+os.environ["COOKIE_SECURE"] = "false"
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
